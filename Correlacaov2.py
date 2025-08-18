@@ -20,11 +20,11 @@ from plotly.subplots import make_subplots
 import warnings
 warnings.filterwarnings('ignore')
 
-# Configuração inicial do Streamlit
+
 st.set_page_config(page_title="Análise Estratégica de Vendas", layout="wide", page_icon="📊")
 st.title("📈 Plataforma de Inteligência de Vendas")
 
-# Funções utilitárias avançadas
+
 def check_multicollinearity(df, threshold=5):
     """Verifica multicolinearidade usando VIF"""
     numeric_df = df.select_dtypes(include=[np.number])
@@ -38,16 +38,16 @@ def check_multicollinearity(df, threshold=5):
     return vif_data[vif_data.VIF > threshold]
 
 def time_series_analysis(df, date_col, value_col):
-    """Análise de séries temporais se dados temporais existirem"""
+    """Análise de séries temporais """
     try:
         df[date_col] = pd.to_datetime(df[date_col])
         df.set_index(date_col, inplace=True)
         resample_df = df.resample('M')[value_col].mean().ffill()
         
-        # Decomposição temporal
+
         decomposition = seasonal_decompose(resample_df, model='additive', period=12)
         
-        # Plot usando Plotly
+
         fig = make_subplots(rows=4, cols=1, subplot_titles=('Observado', 'Tendência', 'Sazonalidade', 'Resíduo'))
         
         fig.add_trace(go.Scatter(x=resample_df.index, y=resample_df, name='Observado'), row=1, col=1)
@@ -69,12 +69,12 @@ def optimal_bin_size(data):
     bins = int((data.max() - data.min()) / h) if h > 0 else 20
     return max(5, min(bins, 50))
 
-# 1. Carregamento e Análise Exploratória Avançada
+
 @st.cache_data
 def load_data():
     data = pd.read_csv(r"C:\Users\Fcost\Downloads\base_ficticia_vendas.csv")
     
-    # Verificar e converter datas automaticamente
+
     date_cols = [col for col in data.columns if 'data' in col.lower() or 'date' in col.lower()]
     for col in date_cols:
         try:
@@ -82,31 +82,31 @@ def load_data():
         except:
             pass
     
-    # Tratamento inteligente de colunas categóricas
+
     categorical_cols = data.select_dtypes(include=['object', 'category']).columns
     
     for col in categorical_cols:
-        # Se for uma coluna com poucas categorias (até 20)
+
         if data[col].nunique() <= 20:
-            # Verificar se pode ser ordinal
+
             if data[col].str.isnumeric().any():
                 data[col] = pd.to_numeric(data[col], errors='ignore')
             else:
-                # Codificar mantendo a ordem se parecer ordinal
+
                 if data[col].str.match(r'^\d+ - .+$').any():
                     data[col] = data[col].str.extract(r'^(\d+) - .+$')[0].astype(float)
                 else:
-                    # One-Hot Encoding para categorias sem ordem
+
                     dummies = pd.get_dummies(data[col], prefix=col, drop_first=True)
                     data = pd.concat([data.drop(col, axis=1), dummies], axis=1)
         else:
-            # Para colunas com muitas categorias, usar frequência ou target encoding
+
             if 'Vendas' in data.columns and np.issubdtype(data['Vendas'].dtype, np.number):
-                # Target encoding para colunas com muitas categorias
+
                 encoding_map = data.groupby(col)['Vendas'].mean().to_dict()
                 data[col] = data[col].map(encoding_map)
             else:
-                # Se não houver target, usar frequência
+
                 freq_encoding = data[col].value_counts(normalize=True).to_dict()
                 data[col] = data[col].map(freq_encoding)
     
@@ -143,51 +143,51 @@ def distribution_analysis(df, column):
     """Análise detalhada de distribuição com testes estatísticos"""
     data = df[column].dropna()
     
-    # Teste de normalidade
+
     k2, p_value = stats.normaltest(data)
     is_normal = p_value > 0.05
     
-    # Estatísticas descritivas
+
     stats_df = pd.DataFrame({
         'Estatística': ['Média', 'Mediana', 'Desvio Padrão', 'Assimetria', 'Curtose', 'Normalidade (p-value)'],
         'Valor': [data.mean(), data.median(), data.std(), 
                  stats.skew(data), stats.kurtosis(data), p_value]
     })
     
-    # Plot avançado
+
     fig = make_subplots(rows=2, cols=2, 
                        subplot_titles=(f'Distribuição de {column}',
                                       'Boxplot',
                                       'QQ-Plot',
                                       'Histograma Cumulativo'))
     
-    # Histograma com curva KDE
+
     fig.add_trace(go.Histogram(x=data, nbinsx=optimal_bin_size(data), 
                               name='Histograma', opacity=0.75), row=1, col=1)
     
     if is_normal:
-        # Adicionar curva normal se os dados forem normais
+
         x = np.linspace(data.min(), data.max(), 100)
         pdf = stats.norm.pdf(x, data.mean(), data.std())
         fig.add_trace(go.Scatter(x=x, y=pdf, mode='lines', 
                                name='Distribuição Normal'), row=1, col=1)
     
-    # Boxplot
+
     fig.add_trace(go.Box(y=data, name=column, boxpoints='outliers'), row=1, col=2)
     
-    # QQ-Plot
+
     qq = stats.probplot(data, dist="norm")
     theoretical = qq[0][0]
     sample = qq[0][1]
     fig.add_trace(go.Scatter(x=theoretical, y=sample, mode='markers',
                            name='QQ-Plot'), row=2, col=1)
     
-    # Linha de referência para QQ-Plot
+
     fig.add_trace(go.Scatter(x=[theoretical.min(), theoretical.max()],
                            y=[theoretical.min(), theoretical.max()],
                            mode='lines', name='Linha de Referência'), row=2, col=1)
     
-    # Histograma cumulativo
+
     fig.add_trace(go.Histogram(x=data, cumulative_enabled=True,
                              nbinsx=optimal_bin_size(data), name='Cumulativo'), row=2, col=2)
     
@@ -199,12 +199,12 @@ def distribution_analysis(df, column):
 def exploratory_analysis(df):
     st.subheader("🔍 Análise Exploratória Avançada")
     
-    # Seletor de colunas
+
     numeric_cols = df.select_dtypes(include=[np.number]).columns
     selected_cols = st.multiselect("Selecione colunas para análise detalhada:", 
                                  numeric_cols, default=numeric_cols[:3] if len(numeric_cols) > 0 else [])
     
-    # Análise de distribuição para cada coluna selecionada
+
     for col in selected_cols:
         with st.expander(f"Análise Detalhada: {col}", expanded=False):
             stats_df, fig, is_normal = distribution_analysis(df, col)
@@ -213,7 +213,7 @@ def exploratory_analysis(df):
             st.dataframe(stats_df.style.format({'Valor': '{:.4f}'}), use_container_width=True)
             st.plotly_chart(fig, use_container_width=True)
     
-    # Análise multivariada
+
     st.write("## Análise Multivariada")
     
     col1, col2 = st.columns(2)
@@ -230,7 +230,7 @@ def exploratory_analysis(df):
                     trendline="lowess", hover_data=df.columns)
     st.plotly_chart(fig, use_container_width=True)
     
-    # Tratamento de outliers avançado
+
     st.write("## Tratamento Avançado de Outliers")
     outlier_cols = st.multiselect("Selecione colunas para tratamento de outliers:", 
                                 numeric_cols, default=numeric_cols[:1] if len(numeric_cols) > 0 else [])
@@ -258,7 +258,7 @@ def exploratory_analysis(df):
     
     return df
 
-# 2. Análise de Correlação Avançada
+
 def advanced_correlation_analysis(df):
     st.subheader("📊 Análise de Correlação Avançada")
     
@@ -268,7 +268,7 @@ def advanced_correlation_analysis(df):
         st.warning("Não há colunas numéricas suficientes para análise de correlação.")
         return
     
-    # Matriz de correlação avançada
+
     corr_method = st.selectbox("Método de correlação:", 
                               ['Pearson', 'Spearman', 'Kendall'])
     
@@ -279,7 +279,7 @@ def advanced_correlation_analysis(df):
     else:
         corr = numeric_df.corr(method='kendall')
     
-    # Heatmap interativo
+
     fig = px.imshow(corr, text_auto=True, aspect="auto", 
                    color_continuous_scale='RdBu_r', 
                    zmin=-1, zmax=1,
@@ -287,11 +287,11 @@ def advanced_correlation_analysis(df):
     fig.update_layout(title="Matriz de Correlação", height=800)
     st.plotly_chart(fig, use_container_width=True)
     
-    # Análise de correlação com Vendas
+
     if 'Vendas' in numeric_df.columns:
         st.write("## Análise de Drivers de Vendas")
         
-        # Selecionar apenas correlações significativas
+
         significant_corr = corr['Vendas'][abs(corr['Vendas']) > 0.3].drop('Vendas', errors='ignore')
         
         if not significant_corr.empty:
@@ -302,18 +302,18 @@ def advanced_correlation_analysis(df):
                          title="Correlação com Vendas")
             st.plotly_chart(fig, use_container_width=True)
             
-            # Análise de relações não lineares
+
             st.write("### Análise de Relações Não Lineares")
             selected_var = st.selectbox("Selecione a variável para análise detalhada:", 
                                       significant_corr.index)
             
-            # Plot de dispersão com curva LOWESS
+
             fig = px.scatter(df, x=selected_var, y='Vendas', 
                             trendline="lowess",
                             title=f"Relação entre {selected_var} e Vendas")
             st.plotly_chart(fig, use_container_width=True)
             
-            # Análise por quantis
+
             st.write("### Análise por Quantis")
             quantiles = st.slider("Número de quantis:", 3, 10, 4)
             
@@ -325,7 +325,7 @@ def advanced_correlation_analysis(df):
                         title="Média de Vendas por Quantil")
             st.plotly_chart(fig, use_container_width=True)
             
-            # Sugestões para CRM/discadores
+
             st.write("### Sugestões para CRM/Discadores")
             
             top_pos = significant_corr.nlargest(3).index
@@ -343,7 +343,7 @@ def advanced_correlation_analysis(df):
         else:
             st.warning("Nenhuma variável com correlação significativa (|r| > 0.3) encontrada com Vendas.")
     
-    # Análise de multicolinearidade
+
     st.write("## Análise de Multicolinearidade")
     vif_threshold = st.slider("Limite de VIF para alerta:", 5, 20, 10)
     multicollinearity = check_multicollinearity(numeric_df, vif_threshold)
@@ -359,7 +359,7 @@ def advanced_correlation_analysis(df):
     else:
         st.success("✅ Nenhuma multicolinearidade significativa detectada.")
 
-# 3. Clusterização Avançada
+
 def advanced_clustering(df):
     st.subheader("🔮 Segmentação Avançada de Clientes/Produtos")
     
@@ -373,7 +373,7 @@ def advanced_clustering(df):
         st.error("Não há dados suficientes para clusterização.")
         return df
     
-    # Seleção de features
+
     numeric_cols = positive_sales.select_dtypes(include=[np.number]).columns
     default_features = ['Preco', 'Marketing', 'Estoque', 'Satisfacao_Cliente', 'Desconto']
     available_features = [col for col in default_features if col in numeric_cols]
@@ -391,7 +391,7 @@ def advanced_clustering(df):
     
     X = positive_sales[selected_features]
     
-    # Pré-processamento avançado
+
     preprocess_method = st.selectbox("Método de pré-processamento:", 
                                    ['StandardScaler', 'PowerTransformer', 'RobustScaler', 'MinMaxScaler'])
     
@@ -408,12 +408,12 @@ def advanced_clustering(df):
     
     X_scaled = scaler.fit_transform(X)
     
-    # Seleção de algoritmo de clusterização
+
     algorithm = st.selectbox("Algoritmo de Clusterização:", 
                            ['K-Means', 'DBSCAN', 'Agglomerative'])
     
     if algorithm == 'K-Means':
-        # Método do cotovelo para determinar número ótimo de clusters
+
         wcss = []
         max_clusters = min(10, len(positive_sales)-1)
         
@@ -443,15 +443,15 @@ def advanced_clustering(df):
         n_clusters = st.slider("Número de clusters:", 2, 10, 4)
         clusterer = AgglomerativeClustering(n_clusters=n_clusters)
     
-    # Aplicar clusterização
+
     clusters = clusterer.fit_predict(X_scaled)
     positive_sales['Cluster'] = clusters
     
-    # Visualização dos clusters
+
     st.write("## Visualização dos Clusters")
     
     if len(selected_features) >= 2:
-        # Gráfico 2D/3D dos clusters
+
         dim = st.radio("Dimensão da visualização:", [2, 3])
         
         if dim == 2:
@@ -470,13 +470,13 @@ def advanced_clustering(df):
         
         st.plotly_chart(fig, use_container_width=True)
     
-    # Análise de perfil dos clusters
+
     st.write("## Perfil dos Clusters")
     
     cluster_stats = positive_sales.groupby('Cluster')[selected_features + ['Vendas']].agg(['mean', 'count'])
     st.dataframe(cluster_stats.style.background_gradient(cmap='Blues'), use_container_width=True)
     
-    # Sugestões estratégicas por cluster
+
     st.write("## Recomendações por Cluster")
     
     for cluster in sorted(positive_sales['Cluster'].unique()):
@@ -486,7 +486,7 @@ def advanced_clustering(df):
         
         st.write(f"### Cluster {cluster} ({cluster_size} registros, {cluster_share:.1f}%)")
         
-        # Identificar características distintivas
+ 
         cluster_mean = cluster_data[selected_features].mean()
         overall_mean = positive_sales[selected_features].mean()
         diff = (cluster_mean - overall_mean) / overall_mean * 100
@@ -496,7 +496,7 @@ def advanced_clustering(df):
             direction = "acima" if diff[feature] > 0 else "abaixo"
             st.write(f"- **{feature}**: {abs(diff[feature]):.1f}% {direction} da média")
         
-        # Sugestões específicas
+ 
         st.write("**Oportunidades:**")
         if 'Satisfacao_Cliente' in top_features and diff['Satisfacao_Cliente'] < 0:
             st.write("- Implementar programas de fidelização para melhorar satisfação")
@@ -509,7 +509,7 @@ def advanced_clustering(df):
     
     return positive_sales
 
-# 4. Modelagem Preditiva Avançada
+
 def advanced_predictive_modeling(df):
     st.subheader("🧠 Modelagem Preditiva Avançada")
     
@@ -517,7 +517,7 @@ def advanced_predictive_modeling(df):
         st.error("Coluna 'Vendas' não encontrada ou não é numérica.")
         return
     
-    # Preparar dados
+
     numeric_cols = df.select_dtypes(include=[np.number]).columns
     features = [col for col in numeric_cols if col != 'Vendas']
     
@@ -528,7 +528,7 @@ def advanced_predictive_modeling(df):
     X = df[features]
     y = df['Vendas']
     
-    # Seleção de features
+
     st.write("### Seleção de Variáveis")
     
     feature_selection = st.selectbox("Método de seleção de features:", 
@@ -556,13 +556,13 @@ def advanced_predictive_modeling(df):
     
     X = df[selected_features]
     
-    # Seleção de modelo
+
     st.write("### Seleção de Modelo")
     
     model_choice = st.selectbox("Escolha o modelo:", 
                               ['Random Forest', 'Gradient Boosting', 'ElasticNet', 'Lasso'])
     
-    # Configurações do modelo
+
     if model_choice == 'Random Forest':
         n_estimators = st.slider("Número de árvores:", 50, 500, 100)
         max_depth = st.slider("Profundidade máxima:", 3, 20, 5)
@@ -583,31 +583,31 @@ def advanced_predictive_modeling(df):
         alpha = st.slider("Alpha (força de regularização):", 0.01, 10.0, 1.0)
         model = Lasso(alpha=alpha, random_state=42)
     
-    # Validação cruzada
+
     cv_folds = st.slider("Número de folds para validação cruzada:", 3, 10, 5)
     
-    # Pipeline de modelagem
+
     pipeline = Pipeline([
         ('scaler', StandardScaler()),
         ('model', model)
     ])
     
-    # Treinar e avaliar modelo
+
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
     
     pipeline.fit(X_train, y_train)
     y_pred = pipeline.predict(X_test)
     
-    # Métricas de avaliação
+
     rmse = np.sqrt(mean_squared_error(y_test, y_pred))
     mae = mean_absolute_error(y_test, y_pred)
     r2 = r2_score(y_test, y_pred)
     
-    # Validação cruzada
+
     cv_scores = cross_val_score(pipeline, X, y, cv=cv_folds, scoring='r2')
     avg_cv_r2 = cv_scores.mean()
     
-    # Mostrar resultados
+
     st.write("### Resultados do Modelo")
     
     col1, col2, col3 = st.columns(3)
@@ -617,7 +617,7 @@ def advanced_predictive_modeling(df):
     
     st.metric("R² Média Validação Cruzada", f"{avg_cv_r2:.2f}")
     
-    # Plot de valores reais vs previstos
+
     fig = px.scatter(x=y_test, y=y_pred, 
                     labels={'x': 'Vendas Reais', 'y': 'Vendas Previstas'},
                     trendline="lowess",
@@ -627,7 +627,7 @@ def advanced_predictive_modeling(df):
                  line=dict(color="Red", width=2, dash="dot"))
     st.plotly_chart(fig, use_container_width=True)
     
-    # Importância das features
+
     if hasattr(model, 'feature_importances_'):
         st.write("### Importância das Variáveis")
         feature_importance = pd.DataFrame({
@@ -639,7 +639,7 @@ def advanced_predictive_modeling(df):
                     orientation='h', title='Importância das Features')
         st.plotly_chart(fig, use_container_width=True)
         
-        # Sugestões baseadas na importância
+
         st.write("### Recomendações Estratégicas")
         top_features = feature_importance.head(3)['Feature'].values
         
@@ -651,7 +651,7 @@ def advanced_predictive_modeling(df):
             elif feature == 'Preco':
                 st.write(f"- **Preço**: Ajustes estratégicos de preço podem otimizar vendas. Considere estratégias de precificação dinâmica.")
     
-    # Simulador estratégico
+
     st.write("## Simulador Estratégico")
     st.write("Ajuste as variáveis para simular o impacto nas vendas:")
     
@@ -682,10 +682,10 @@ def advanced_predictive_modeling(df):
                      f"{abs(pct_diff):.1f}% {direction}", 
                      delta_color="inverse" if diff < 0 else "normal")
             
-            # Mostrar o que contribuiu para a diferença
+
             st.write("**Contribuição das Variáveis:**")
             
-            # Calcular contribuição de cada feature
+
             if hasattr(model, 'feature_importances_'):
                 contributions = {}
                 avg_values = df[selected_features].mean()
@@ -695,22 +695,22 @@ def advanced_predictive_modeling(df):
                     if hasattr(model, 'coef_'):
                         contribution = feature_diff * model.coef_[list(selected_features).index(feature)]
                     else:
-                        # Para modelos baseados em árvores, estimativa aproximada
+
                         contribution = feature_diff * model.feature_importances_[list(selected_features).index(feature)] * (y.max() - y.min())
                     
                     contributions[feature] = contribution
+       
                 
-                # Ordenar por maior contribuição absoluta
+
                 sorted_contrib = sorted(contributions.items(), key=lambda x: abs(x[1]), reverse=True)
                 
                 for feature, contrib in sorted_contrib:
                     st.write(f"- **{feature}**: Contribuiu com {contrib:.2f} para a diferença ({'positivamente' if contrib > 0 else 'negativamente'})")
 
-# 5. Painel de Controle (Dashboard)
 def sales_dashboard(df):
     st.subheader("📈 Painel de Controle de Vendas")
     
-    # Filtros
+
     st.sidebar.header("Filtros")
     
     date_cols = [col for col in df.columns if pd.api.types.is_datetime64_any_dtype(df[col])]
@@ -731,7 +731,7 @@ def sales_dashboard(df):
                   (df[date_col] <= pd.to_datetime(date_range[1]))
             df = df.loc[mask]
     
-    # KPIs
+
     st.write("### Principais Métricas")
     
     col1, col2, col3, col4 = st.columns(4)
@@ -747,7 +747,7 @@ def sales_dashboard(df):
         col3.metric("Número de Vendas", f"{sales_count:,}")
         col4.metric("Variabilidade", f"σ = {sales_std:,.2f}")
     
-    # Visualizações temporais
+
     if date_cols and 'Vendas' in df.columns:
         st.write("### Tendência Temporal das Vendas")
         
@@ -771,14 +771,14 @@ def sales_dashboard(df):
                      title=f"Vendas {time_agg.lower()} ao longo do tempo")
         st.plotly_chart(fig, use_container_width=True)
         
-        # Decomposição temporal
-        if len(time_df) >= 24:  # Mínimo de 2 anos para decomposição mensal
+
+        if len(time_df) >= 24:  
             if st.checkbox("Mostrar decomposição temporal"):
                 fig = time_series_analysis(df, date_col, 'Vendas')
                 if fig:
                     st.plotly_chart(fig, use_container_width=True)
     
-    # Distribuição de vendas por categoria
+
     cat_cols = df.select_dtypes(include=['object', 'category']).columns
     if len(cat_cols) > 0 and 'Vendas' in df.columns:
         st.write("### Distribuição por Categoria")
@@ -792,7 +792,7 @@ def sales_dashboard(df):
                     title=f"Distribuição de Vendas por {category}")
         st.plotly_chart(fig, use_container_width=True)
         
-        # Heatmap de vendas por categoria e tempo
+
         if date_cols:
             heatmap_df = filtered_df.groupby([pd.Grouper(key=date_col, freq='M'), category])['Vendas'].sum().unstack()
             
@@ -802,7 +802,7 @@ def sales_dashboard(df):
                            color_continuous_scale='Viridis')
             st.plotly_chart(fig, use_container_width=True)
     
-    # Mapa de calor de correlação
+
     if len(df.select_dtypes(include=[np.number]).columns) > 1:
         st.write("### Correlações entre Variáveis")
         
